@@ -8,6 +8,7 @@ import {
   Folder,
   FileCode2,
 } from "lucide-react";
+import MermaidDiagram from "@/components/MermaidDiagram";
 
 type Repository = {
   id: number;
@@ -102,6 +103,12 @@ export default function ArchitecturePage() {
   const [treeError, setTreeError] = useState("");
   const [truncated, setTruncated] = useState(false);
 
+  const [configContents, setConfigContents] = useState<
+  Record<string, string>
+>({});
+const [isConfigLoading, setIsConfigLoading] = useState(false);
+const [configError, setConfigError] = useState("");
+
   useEffect(() => {
     async function fetchRepositories() {
       try {
@@ -137,20 +144,130 @@ export default function ArchitecturePage() {
   );
 
   const components = detectComponents(files);
+  function getDependencies(path: string): Record<string, string> {
+  try {
+    const content = configContents[path];
+
+    if (!content) return {};
+
+    const parsed = JSON.parse(content);
+
+    return {
+      ...parsed.dependencies,
+      ...parsed.devDependencies,
+    };
+  } catch {
+    return {};
+  }
+}
+
+const frontendDependencies = getDependencies("frontend/package.json");
+const backendDependencies = getDependencies("backend/package.json");
+
+const schemaContent =
+  configContents["backend/prisma/schema.prisma"] || "";
+
+const databaseProvider = schemaContent.match(
+  /datasource\s+\w+\s*\{[\s\S]*?\bprovider\s*=\s*"([^"]+)"/
+)?.[1];
+
+const technologies: string[] = [];
+
+// Frontend technologies
+if (frontendDependencies["next"]) {
+  technologies.push("Next.js");
+}
+
+if (frontendDependencies["react"]) {
+  technologies.push("React");
+}
+
+if (frontendDependencies["tailwindcss"]) {
+  technologies.push("Tailwind CSS");
+}
+
+// Backend technologies
+if (backendDependencies["express"]) {
+  technologies.push("Express.js");
+}
+
+if (backendDependencies["@prisma/client"] || backendDependencies["prisma"]) {
+  technologies.push("Prisma");
+}
+
+// Language detection
+if (
+  files.some((file) => file.path.endsWith(".ts") || file.path.endsWith(".tsx"))
+) {
+  technologies.push("TypeScript");
+}
+
+// Database detection
+if (databaseProvider) {
+  technologies.push(
+    databaseProvider.charAt(0).toUpperCase() +
+      databaseProvider.slice(1)
+  );
+}
+
+const architectureChart = `
+flowchart TD
+    subgraph Frontend["Frontend - Next.js"]
+        UI["DevLens Dashboard"]
+        Chat["AI Chat"]
+        Analysis["Architecture Analysis"]
+        Quality["Code Quality"]
+        Repos["Repository Management"]
+    end
+
+    subgraph Backend["Backend - Express.js"]
+        API["Express API Server"]
+        RepoRoutes["Repository Routes"]
+        AIRoutes["AI Routes"]
+    end
+
+    subgraph External["External Integrations"]
+        GitHub["GitHub REST API"]
+        Gemini["Google Gemini API"]
+    end
+
+    subgraph Database["Database Layer"]
+        Prisma["Prisma Client"]
+        PostgreSQL[("PostgreSQL")]
+    end
+
+    UI --> API
+    Chat --> API
+    Analysis --> API
+    Quality --> API
+    Repos --> API
+
+    API --> RepoRoutes
+    API --> AIRoutes
+
+    RepoRoutes --> GitHub
+    RepoRoutes --> Prisma
+    Prisma --> PostgreSQL
+
+    AIRoutes --> Gemini
+`;
 
   useEffect(() => {
     if (!selectedRepo) {
-      setFiles([]);
-      setTruncated(false);
-      return;
-    }
+  setFiles([]);
+  setTruncated(false);
+  setConfigContents({});
+  setConfigError("");
+  setIsConfigLoading(false);
+  return;
+}
 
     let cancelled = false;
 
     async function fetchRepositoryTree() {
-      setIsTreeLoading(true);
-      setTreeError("");
-      setFiles([]);
+      setConfigContents({});
+setConfigError("");
+setIsConfigLoading(false);
 
       try {
         const response = await fetch(
@@ -169,6 +286,58 @@ export default function ArchitecturePage() {
           setFiles(data.entries);
           setTruncated(data.truncated);
         }
+        if (!cancelled) {
+  setIsConfigLoading(true);
+  setConfigError("");
+  setConfigContents({});
+
+  try {
+    const targetPaths = [
+      "frontend/package.json",
+      "backend/package.json",
+      "backend/prisma/schema.prisma",
+    ];
+
+    const availablePaths = targetPaths.filter((path) =>
+      data.entries.some(
+        (file: RepositoryFile) =>
+          file.path === path && file.type !== "tree"
+      )
+    );
+
+    const results = await Promise.all(
+      availablePaths.map(async (path) => {
+        const response = await fetch(
+          `http://localhost:5000/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(path)}`
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(`Failed to inspect ${path}`);
+        }
+
+        return [path, result.file.content] as const;
+      })
+    );
+
+    if (!cancelled) {
+      setConfigContents(Object.fromEntries(results));
+    }
+  } catch (err) {
+    if (!cancelled) {
+      setConfigError(
+        err instanceof Error
+          ? err.message
+          : "Failed to inspect configuration files."
+      );
+    }
+  } finally {
+    if (!cancelled) {
+      setIsConfigLoading(false);
+    }
+  }
+}
       } catch (err) {
         if (!cancelled) {
           setTreeError(
@@ -404,6 +573,58 @@ export default function ArchitecturePage() {
             )}
           </section>
         )}
+                {!isTreeLoading && !treeError && (
+          <section className="mt-8 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+            <h2 className="text-lg font-semibold text-white">
+              Technology Stack
+            </h2>
+
+            <p className="mt-1 text-sm text-zinc-400">
+              Technologies identified from project dependencies and configuration.
+            </p>
+
+            {isConfigLoading ? (
+              <p className="mt-5 text-sm text-zinc-400">
+                Inspecting project configuration...
+              </p>
+            ) : configError ? (
+              <p className="mt-5 text-sm text-red-400">
+                {configError}
+              </p>
+            ) : (
+              <div className="mt-5 flex flex-wrap gap-3">
+                {technologies.map((technology) => (
+                  <span
+                    key={technology}
+                    className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-300"
+                  >
+                    {technology}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {!isConfigLoading &&
+              !configError &&
+              technologies.length === 0 && (
+                <p className="mt-4 text-sm text-zinc-400">
+                  No technologies detected from the available configuration.
+                </p>
+              )}
+          </section>
+        )}
+        <section className="mt-8 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+  <h2 className="text-lg font-semibold text-white">
+    Architecture Integration Map
+  </h2>
+
+  <p className="mt-1 text-sm text-zinc-400">
+    Visual representation of how DevLens components and external
+    services interact.
+  </p>
+
+  <MermaidDiagram chart={architectureChart} />
+</section>
         </>
       )}
     </div>
