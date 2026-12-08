@@ -8,6 +8,7 @@ import {
   Network,
   MessageSquare,
   BarChart3,
+  ShieldCheck,
   Settings,
 } from "lucide-react";
 
@@ -109,6 +110,19 @@ export default function Sidebar() {
             <BarChart3 className="h-4 w-4" />
             <span>Analysis</span>
           </Link>
+
+          {/* Code Quality */}
+<Link
+  href="/quality"
+  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm ${
+    pathname === "/quality"
+      ? "bg-zinc-800 text-white"
+      : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+  }`}
+>
+  <ShieldCheck className="h-4 w-4" />
+  <span>Code Quality</span>
+</Link>
 
         </div>
 
