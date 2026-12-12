@@ -166,6 +166,11 @@ const [configError, setConfigError] = useState("");
   return dependencies;
 }
 
+const allConfigText = Object.entries(configContents)
+  .map(([path, content]) => `${path}\n${content}`)
+  .join("\n")
+  .toLowerCase();
+
 const allDependencies = getAllDependencies();
 
 const databaseProviders = Object.entries(configContents)
@@ -190,27 +195,25 @@ if (allDependencies["fastify"]) technologies.push("Fastify");
 if (allDependencies["@nestjs/core"]) technologies.push("NestJS");
 
 // Database and ORM technologies
-if (
-  allDependencies["@prisma/client"] ||
-  allDependencies["prisma"]
-) {
+if (allDependencies["@prisma/client"] || allDependencies["prisma"]) {
   technologies.push("Prisma");
 }
 
+// Additional databases
+if (allDependencies["mongoose"] || allDependencies["mongodb"]) technologies.push("MongoDB");
+if (allDependencies["mysql2"]) technologies.push("MySQL");
+if (allDependencies["better-sqlite3"] || allDependencies["sqlite3"]) technologies.push("SQLite");
+if (allDependencies["redis"] || allDependencies["ioredis"]) technologies.push("Redis");
+
+// Backend services
+if (allDependencies["firebase"] || allDependencies["firebase-admin"]) technologies.push("Firebase");
+if (allDependencies["@supabase/supabase-js"]) technologies.push("Supabase");
+
 // Language detection
-if (
-  files.some((file) =>
-    /\.(ts|tsx)$/.test(file.path)
-  )
-) {
+if (files.some((file) => /\.(ts|tsx)$/.test(file.path))) {
   technologies.push("TypeScript");
 }
-
-if (
-  files.some((file) =>
-    /\.(js|jsx)$/.test(file.path)
-  )
-) {
+if (files.some((file) => /\.(js|jsx)$/.test(file.path))) {
   technologies.push("JavaScript");
 }
 
@@ -225,6 +228,28 @@ databaseProviders.forEach((provider) => {
     technologies.push(displayName);
   }
 });
+
+// Python frameworks
+if (/\bfastapi\b/.test(allConfigText)) technologies.push("FastAPI");
+if (/\bdjango\b/.test(allConfigText)) technologies.push("Django");
+if (/\bflask\b/.test(allConfigText)) technologies.push("Flask");
+
+// Docker detection
+if (
+  files.some((file) => {
+    const path = file.path.toLowerCase();
+
+    return (
+      path.endsWith("/dockerfile") ||
+      path === "dockerfile" ||
+      path.endsWith(".dockerfile") ||
+      path.endsWith("docker-compose.yml") ||
+      path.endsWith("docker-compose.yaml")
+    );
+  })
+) {
+  technologies.push("Docker");
+}
 
 const architectureChart = `
 flowchart TD
@@ -278,6 +303,8 @@ flowchart TD
   return;
 }
 
+    const repoId = selectedRepo.id;
+
     let cancelled = false;
 
     async function fetchRepositoryTree() {
@@ -287,7 +314,7 @@ setIsConfigLoading(false);
 
       try {
         const response = await fetch(
-          `http://localhost:5000/api/repositories/${selectedRepo.id}/files`
+          `http://localhost:5000/api/repositories/${repoId}/files`
         );
 
         const data = await response.json();
@@ -309,20 +336,25 @@ setIsConfigLoading(false);
 
   try {
     const availablePaths = data.entries
-  .filter(
-    (file: RepositoryFile) =>
-      file.type !== "tree" &&
-      (
-        file.path.toLowerCase().endsWith("package.json") ||
-        file.path.toLowerCase().endsWith("schema.prisma")
-      )
-  )
+  .filter((file: RepositoryFile) => {
+    if (file.type === "tree") return false;
+
+    const path = file.path.toLowerCase();
+
+    return (
+      path.endsWith("package.json") ||
+      path.endsWith("schema.prisma") ||
+      path.endsWith("requirements.txt") ||
+      path.endsWith("pyproject.toml") ||
+      path.endsWith("pipfile")
+    );
+  })
   .map((file: RepositoryFile) => file.path);
 
     const results = await Promise.all(
-      availablePaths.map(async (path) => {
+      availablePaths.map(async (path: string) => {
         const response = await fetch(
-          `http://localhost:5000/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(path)}`
+          `http://localhost:5000/api/repositories/${repoId}/files/content?path=${encodeURIComponent(path)}`
         );
 
         const result = await response.json();
