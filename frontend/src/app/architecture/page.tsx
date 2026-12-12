@@ -144,71 +144,87 @@ const [configError, setConfigError] = useState("");
   );
 
   const components = detectComponents(files);
-  function getDependencies(path: string): Record<string, string> {
-  try {
-    const content = configContents[path];
+  function getAllDependencies(): Record<string, string> {
+  const dependencies: Record<string, string> = {};
 
-    if (!content) return {};
+  Object.entries(configContents).forEach(([path, content]) => {
+    if (!path.toLowerCase().endsWith("package.json")) return;
 
-    const parsed = JSON.parse(content);
+    try {
+      const parsed = JSON.parse(content);
 
-    return {
-      ...parsed.dependencies,
-      ...parsed.devDependencies,
-    };
-  } catch {
-    return {};
-  }
+      Object.assign(
+        dependencies,
+        parsed.dependencies || {},
+        parsed.devDependencies || {}
+      );
+    } catch {
+      // Ignore invalid package.json files.
+    }
+  });
+
+  return dependencies;
 }
 
-const frontendDependencies = getDependencies("frontend/package.json");
-const backendDependencies = getDependencies("backend/package.json");
+const allDependencies = getAllDependencies();
 
-const schemaContent =
-  configContents["backend/prisma/schema.prisma"] || "";
-
-const databaseProvider = schemaContent.match(
-  /datasource\s+\w+\s*\{[\s\S]*?\bprovider\s*=\s*"([^"]+)"/
-)?.[1];
+const databaseProviders = Object.entries(configContents)
+  .filter(([path]) => path.toLowerCase().endsWith("schema.prisma"))
+  .map(([, content]) =>
+    content.match(
+      /datasource\s+\w+\s*\{[\s\S]*?\bprovider\s*=\s*"([^"]+)"/
+    )?.[1]
+  )
+  .filter((provider): provider is string => Boolean(provider));
 
 const technologies: string[] = [];
 
 // Frontend technologies
-if (frontendDependencies["next"]) {
-  technologies.push("Next.js");
-}
-
-if (frontendDependencies["react"]) {
-  technologies.push("React");
-}
-
-if (frontendDependencies["tailwindcss"]) {
-  technologies.push("Tailwind CSS");
-}
+if (allDependencies["next"]) technologies.push("Next.js");
+if (allDependencies["react"]) technologies.push("React");
+if (allDependencies["tailwindcss"]) technologies.push("Tailwind CSS");
 
 // Backend technologies
-if (backendDependencies["express"]) {
-  technologies.push("Express.js");
-}
+if (allDependencies["express"]) technologies.push("Express.js");
+if (allDependencies["fastify"]) technologies.push("Fastify");
+if (allDependencies["@nestjs/core"]) technologies.push("NestJS");
 
-if (backendDependencies["@prisma/client"] || backendDependencies["prisma"]) {
+// Database and ORM technologies
+if (
+  allDependencies["@prisma/client"] ||
+  allDependencies["prisma"]
+) {
   technologies.push("Prisma");
 }
 
 // Language detection
 if (
-  files.some((file) => file.path.endsWith(".ts") || file.path.endsWith(".tsx"))
+  files.some((file) =>
+    /\.(ts|tsx)$/.test(file.path)
+  )
 ) {
   technologies.push("TypeScript");
 }
 
-// Database detection
-if (databaseProvider) {
-  technologies.push(
-    databaseProvider.charAt(0).toUpperCase() +
-      databaseProvider.slice(1)
-  );
+if (
+  files.some((file) =>
+    /\.(js|jsx)$/.test(file.path)
+  )
+) {
+  technologies.push("JavaScript");
 }
+
+// Database providers
+databaseProviders.forEach((provider) => {
+  const displayName =
+    provider.toLowerCase() === "postgresql"
+      ? "PostgreSQL"
+      : provider.charAt(0).toUpperCase() + provider.slice(1);
+
+  if (!technologies.includes(displayName)) {
+    technologies.push(displayName);
+  }
+});
 
 const architectureChart = `
 flowchart TD
@@ -292,18 +308,16 @@ setIsConfigLoading(false);
   setConfigContents({});
 
   try {
-    const targetPaths = [
-      "frontend/package.json",
-      "backend/package.json",
-      "backend/prisma/schema.prisma",
-    ];
-
-    const availablePaths = targetPaths.filter((path) =>
-      data.entries.some(
-        (file: RepositoryFile) =>
-          file.path === path && file.type !== "tree"
+    const availablePaths = data.entries
+  .filter(
+    (file: RepositoryFile) =>
+      file.type !== "tree" &&
+      (
+        file.path.toLowerCase().endsWith("package.json") ||
+        file.path.toLowerCase().endsWith("schema.prisma")
       )
-    );
+  )
+  .map((file: RepositoryFile) => file.path);
 
     const results = await Promise.all(
       availablePaths.map(async (path) => {
