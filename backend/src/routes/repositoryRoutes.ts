@@ -38,6 +38,97 @@ router.get("/", async (_req, res) => {
 
 
 
+// GET /api/repositories/dashboard
+// Retrieve dashboard metrics using the latest analysis of each repository.
+router.get("/dashboard", async (_req, res) => {
+  try {
+    const repositories = await prisma.repository.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        qualityAnalyses: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    // Keep only repositories that have at least one quality analysis.
+    const analyzedRepositories = repositories.filter(
+      (repo) => repo.qualityAnalyses.length > 0
+    );
+
+    // Count findings from the latest analysis of each repository.
+    const totalIssues = analyzedRepositories.reduce((total, repo) => {
+      const latestAnalysis = repo.qualityAnalyses[0];
+      const findings = latestAnalysis.findings;
+
+      return total + (Array.isArray(findings) ? findings.length : 0);
+    }, 0);
+
+    // Calculate the average quality score.
+    const averageScore =
+      analyzedRepositories.length > 0
+        ? Math.round(
+            analyzedRepositories.reduce(
+              (total, repo) => total + repo.qualityAnalyses[0].score,
+              0
+            ) / analyzedRepositories.length
+          )
+        : null;
+
+    // Determine risk level from the average quality score.
+    let riskLevel = "Not analyzed";
+
+    if (averageScore !== null) {
+      if (averageScore >= 80) {
+        riskLevel = "Low";
+      } else if (averageScore >= 60) {
+        riskLevel = "Medium";
+      } else {
+        riskLevel = "High";
+      }
+    }
+
+    return res.json({
+      success: true,
+      metrics: {
+        totalRepositories: repositories.length,
+        totalIssues,
+        averageScore,
+        riskLevel,
+      },
+      repositories: repositories.map((repo) => {
+        const latestAnalysis = repo.qualityAnalyses[0];
+
+        return {
+          id: repo.id,
+          owner: repo.owner,
+          name: repo.name,
+          url: repo.url,
+          latestAnalysis: latestAnalysis
+            ? {
+                score: latestAnalysis.score,
+                findingsCount: Array.isArray(latestAnalysis.findings)
+                  ? latestAnalysis.findings.length
+                  : 0,
+                createdAt: latestAnalysis.createdAt,
+              }
+            : null,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error("Failed to fetch dashboard metrics:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch dashboard metrics.",
+    });
+  }
+});
+
+
+
 /* GET /api/repositories/:id/files
    Fetch the file and folder structure of a saved GitHub repository. */
 router.get("/:id/files", async (req, res) => {

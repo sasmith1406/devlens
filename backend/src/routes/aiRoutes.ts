@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import { GoogleGenAI } from "@google/genai";
+import { prisma } from "../lib/prisma.js";
 
 const router = Router();
 
@@ -546,13 +547,25 @@ ${fileContext}
   }
 });
 
+
 // POST /api/ai/quality
-// Analyze multiple repository files for code quality.
+// Analyze repository files and save the quality report in PostgreSQL.
 router.post("/quality", async (req, res) => {
   try {
-    const { repositoryName, files } = req.body ?? {};
+    const { repositoryId, repositoryName, files } = req.body ?? {};
 
-    // Validate repository name
+    // Validate repository ID.
+    if (
+      !Number.isInteger(repositoryId) ||
+      repositoryId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid repository ID is required.",
+      });
+    }
+
+    // Validate repository name.
     if (
       typeof repositoryName !== "string" ||
       !repositoryName.trim() ||
@@ -564,7 +577,7 @@ router.post("/quality", async (req, res) => {
       });
     }
 
-    // Validate supplied files
+    // Validate supplied files.
     if (!Array.isArray(files) || files.length === 0 || files.length > 30) {
       return res.status(400).json({
         success: false,
@@ -605,24 +618,43 @@ router.post("/quality", async (req, res) => {
       });
     }
 
-    
-const apiKey = process.env.GEMINI_API_KEY;
+    // Confirm that the repository exists.
+    const repository = await prisma.repository.findUnique({
+      where: { id: repositoryId },
+    });
 
-if (!apiKey) {
-  return res.status(500).json({
-    success: false,
-    message: "AI service is not configured.",
-  });
-}
+    if (!repository) {
+      return res.status(404).json({
+        success: false,
+        message: "Repository not found.",
+      });
+    }
 
-const fileContext = files
-  .map(
-    (file: { path: string; content: string }) =>
-      `FILE: ${file.path}\n\`\`\`\n${file.content}\n\`\`\``
-  )
-  .join("\n\n");
+    // Verify that the supplied name matches the selected repository.
+    if (repositoryName !== `${repository.owner}/${repository.name}`) {
+      return res.status(400).json({
+        success: false,
+        message: "Repository details do not match the selected repository.",
+      });
+    }
 
-const prompt = `
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      return res.status(500).json({
+        success: false,
+        message: "AI service is not configured.",
+      });
+    }
+
+    const fileContext = files
+      .map(
+        (file: { path: string; content: string }) =>
+          `FILE: ${file.path}\n\`\`\`\n${file.content}\n\`\`\``
+      )
+      .join("\n\n");
+
+    const prompt = `
 You are DevLens AI, a careful senior software engineer.
 
 Analyze the repository "${repositoryName}" using ONLY the supplied source files.
@@ -673,60 +705,101 @@ FINDINGS:
 - Category must be Security, Reliability, Maintainability, or Code Quality.
 - Use exact repository-relative file paths.
 - Include only actionable findings supported by the code.
-- Return an empty findings array if no meaningful issues are identified.
+- Return an empty findings array if no meaningful findings are identified.
 
 REPOSITORY SOURCE FILES:
 
 ${fileContext}
 `;
 
-const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey });
 
-const response = await ai.models.generateContent({
-  model: "gemini-3.5-flash-lite",
-  contents: prompt,
-  config: {
-    responseMimeType: "application/json",
-    maxOutputTokens: 3000,
-    temperature: 0.2,
-  },
-});
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        maxOutputTokens: 3000,
+        temperature: 0.2,
+      },
+    });
 
-const resultText = response.text;
+    const resultText = response.text;
 
-if (!resultText?.trim()) {
-  return res.status(502).json({
-    success: false,
-    message: "The AI returned an empty quality analysis.",
-  });
-}
+    if (!resultText?.trim()) {
+      return res.status(502).json({
+        success: false,
+        message: "The AI returned an empty quality analysis.",
+      });
+    }
 
-let qualityAnalysis;
+    let qualityAnalysis;
 
-try {
-  qualityAnalysis = JSON.parse(resultText);
-} catch {
-  return res.status(502).json({
-    success: false,
-    message: "The AI returned an invalid quality analysis.",
-  });
-}
+    try {
+      qualityAnalysis = JSON.parse(resultText);
+    } catch {
+      return res.status(502).json({
+        success: false,
+        message: "The AI returned an invalid quality analysis.",
+      });
+    }
 
-return res.status(200).json({
-  success: true,
-  repositoryName,
-  analysis: qualityAnalysis,
-  sources: files.map((file: { path: string }) => file.path),
-});
+    // Validate the AI response before saving it.
+    const { score, metrics, findings, summary } = qualityAnalysis;
 
+    const validScore = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value <= 100;
+
+    if (
+      typeof summary !== "string" ||
+      !validScore(score) ||
+      !metrics ||
+      !validScore(metrics.security) ||
+      !validScore(metrics.reliability) ||
+      !validScore(metrics.maintainability) ||
+      !validScore(metrics.codeQuality) ||
+      !Array.isArray(findings)
+    ) {
+      return res.status(502).json({
+        success: false,
+        message: "The AI returned an invalid quality analysis structure.",
+      });
+    }
+
+    // Save this analysis as a new database record.
+    const savedAnalysis = await prisma.qualityAnalysis.create({
+      data: {
+        repositoryId,
+        score,
+        security: metrics.security,
+        reliability: metrics.reliability,
+        maintainability: metrics.maintainability,
+        codeQuality: metrics.codeQuality,
+        summary,
+        findings,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      analysisId: savedAnalysis.id,
+      repositoryName,
+      analysis: qualityAnalysis,
+      sources: files.map((file: { path: string }) => file.path),
+      createdAt: savedAnalysis.createdAt,
+    });
   } catch (error) {
     console.error("Code quality analysis error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to analyze repository code quality.",
+      message: "Failed to analyze and save repository code quality.",
     });
   }
 });
+
 
 export default router;

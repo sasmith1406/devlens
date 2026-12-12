@@ -336,9 +336,10 @@ export default function QualityPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            repositoryName: `${selectedRepo.owner}/${selectedRepo.name}`,
-            files: fileContents,
-          }),
+  repositoryId: selectedRepo.id,
+  repositoryName: `${selectedRepo.owner}/${selectedRepo.name}`,
+  files: fileContents,
+}),
         }
       );
 

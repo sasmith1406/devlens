@@ -9,10 +9,31 @@ datasource db {
 }
 
 model Repository {
-  id        Int      @id @default(autoincrement())
-  owner     String
-  name      String
-  url       String   @unique
-  createdAt DateTime @default(now())
+  id              Int               @id @default(autoincrement())
+  owner           String
+  name            String
+  url             String            @unique
+  createdAt       DateTime          @default(now())
+
+  qualityAnalyses QualityAnalysis[]
+}
+
+model QualityAnalysis {
+  id              Int      @id @default(autoincrement())
+  repositoryId    Int
+  repository      Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  score           Int
+  security        Int
+  reliability     Int
+  maintainability Int
+  codeQuality     Int
+
+  summary         String
+  findings        Json
+
+  createdAt       DateTime @default(now())
+
+  @@index([repositoryId, createdAt])
 }
 
