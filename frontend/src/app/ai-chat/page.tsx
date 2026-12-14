@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import {
   Bot,
   Send,
@@ -376,9 +377,92 @@ useEffect(() => {
                 : "border border-zinc-800 bg-zinc-900 text-zinc-200"
             }`}
           >
-            <p className="whitespace-pre-wrap break-words text-sm leading-7">
-              {message.content}
-            </p>
+            {message.role === "assistant" ? (
+  <div className="prose prose-invert prose-sm max-w-none break-words
+    prose-headings:font-semibold
+    prose-headings:text-zinc-100
+    prose-p:text-zinc-300
+    prose-strong:text-white
+    prose-li:text-zinc-300
+    prose-a:text-violet-400
+    prose-code:rounded
+    prose-code:bg-zinc-800
+    prose-code:px-1
+    prose-code:py-0.5
+    prose-code:text-violet-300
+    prose-pre:overflow-x-auto
+    prose-pre:rounded-lg
+    prose-pre:border
+    prose-pre:border-zinc-700
+    prose-pre:bg-zinc-950
+  ">
+    <ReactMarkdown
+  components={{
+    h1: ({ children }) => (
+      <h1 className="mb-5 mt-8 text-2xl font-bold tracking-tight text-white">
+        {children}
+      </h1>
+    ),
+    h2: ({ children }) => (
+      <h2 className="mb-4 mt-8 border-b border-zinc-700 pb-2 text-xl font-semibold text-white">
+        {children}
+      </h2>
+    ),
+    h3: ({ children }) => (
+      <h3 className="mb-3 mt-6 text-lg font-semibold text-violet-300">
+        {children}
+      </h3>
+    ),
+    p: ({ children }) => (
+      <p className="mb-5 text-sm leading-8 text-zinc-300">
+        {children}
+      </p>
+    ),
+    ul: ({ children }) => (
+      <ul className="mb-6 ml-6 list-disc space-y-3 text-sm leading-7 text-zinc-300">
+        {children}
+      </ul>
+    ),
+    ol: ({ children }) => (
+      <ol className="mb-6 ml-6 list-decimal space-y-3 text-sm leading-7 text-zinc-300">
+        {children}
+      </ol>
+    ),
+    li: ({ children }) => (
+      <li className="pl-1">{children}</li>
+    ),
+    strong: ({ children }) => (
+      <strong className="font-semibold text-white">{children}</strong>
+    ),
+    pre: ({ children }) => (
+      <pre className="my-6 overflow-x-auto rounded-xl border border-zinc-700 bg-zinc-950 p-5 text-sm leading-7">
+        {children}
+      </pre>
+    ),
+    code: ({ className, children, ...props }) => {
+      const isBlock = Boolean(className);
+
+      return isBlock ? (
+        <code className="font-mono text-sm text-violet-300" {...props}>
+          {children}
+        </code>
+      ) : (
+        <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-violet-300" {...props}>
+          {children}
+        </code>
+      );
+    },
+    hr: () => <hr className="my-8 border-zinc-700" />,
+  }}
+>
+  {message.content}
+</ReactMarkdown>
+  </div>
+) : (
+  <p className="whitespace-pre-wrap break-words text-sm leading-7">
+    {message.content}
+  </p>
+)}
 
             {message.role === "assistant" &&
               message.sources &&
