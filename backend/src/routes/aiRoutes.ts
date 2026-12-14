@@ -511,14 +511,37 @@ ${fileContext}
       apiKey: process.env.GEMINI_API_KEY,
     });
 
-    const result = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: prompt,
-      config: {
-        maxOutputTokens: 2500,
-        temperature: 0.2,
-      },
-    });
+    
+// Reuse the same prompt and settings for both models.
+const generateArchitecture = (model: string) =>
+  ai.models.generateContent({
+    model,
+    contents: prompt,
+    config: {
+      maxOutputTokens: 2500,
+      temperature: 0.2,
+    },
+  });
+
+// Try the primary model first.
+// If it is temporarily unavailable, switch to the fallback.
+const result = await generateArchitecture("gemini-3.5-flash-lite").catch(
+  async (primaryError: unknown) => {
+    const status = (primaryError as { status?: number }).status;
+
+    // Only use the fallback for temporary service or rate-limit errors.
+    if (![429, 500, 502, 503, 504].includes(status ?? 0)) {
+      throw primaryError;
+    }
+
+    console.warn(
+      `Primary Gemini model unavailable (${status}). Trying fallback model.`
+    );
+
+    return generateArchitecture("gemini-3.8-flash");
+  }
+);
+
 
     const analysis = result.text;
 
@@ -714,16 +737,35 @@ ${fileContext}
 
     const ai = new GoogleGenAI({ apiKey });
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        maxOutputTokens: 3000,
-        temperature: 0.2,
-      },
-    });
+    // Reuse the same prompt and settings for both models.
+const generateQualityAnalysis = (model: string) =>
+  ai.models.generateContent({
+    model,
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      maxOutputTokens: 3000,
+      temperature: 0.2,
+    },
+  });
 
+// Try the primary model first.
+// If temporarily unavailable, use the fallback model.
+const response = await generateQualityAnalysis(
+  "gemini-3.5-flash-lite"
+).catch(async (primaryError: unknown) => {
+  const status = (primaryError as { status?: number }).status;
+
+  if (![429, 500, 502, 503, 504].includes(status ?? 0)) {
+    throw primaryError;
+  }
+
+  console.warn(
+    `Primary Gemini model unavailable (${status}). Trying fallback model.`
+  );
+
+  return generateQualityAnalysis("gemini-3.8-flash");
+});
     const resultText = response.text;
 
     if (!resultText?.trim()) {
@@ -735,39 +777,118 @@ ${fileContext}
 
     let qualityAnalysis;
 
+// Remove Markdown code fences if Gemini includes them.
+const cleanedText = resultText
+  .trim()
+  .replace(/^```(?:json)?\s*/i, "")
+  .replace(/\s*```$/, "");
+
+try {
+  qualityAnalysis = JSON.parse(cleanedText);
+} catch {
+  // Try extracting the JSON object if Gemini adds extra text.
+  const jsonStart = cleanedText.indexOf("{");
+  const jsonEnd = cleanedText.lastIndexOf("}");
+
+  if (jsonStart !== -1 && jsonEnd > jsonStart) {
     try {
-      qualityAnalysis = JSON.parse(resultText);
+      qualityAnalysis = JSON.parse(
+        cleanedText.slice(jsonStart, jsonEnd + 1)
+      );
     } catch {
+      console.error("Invalid Gemini quality response:", resultText);
+
       return res.status(502).json({
         success: false,
         message: "The AI returned an invalid quality analysis.",
       });
     }
+  } else {
+    console.error("Invalid Gemini quality response:", resultText);
 
-    // Validate the AI response before saving it.
-    const { score, metrics, findings, summary } = qualityAnalysis;
+    return res.status(502).json({
+      success: false,
+      message: "The AI returned an invalid quality analysis.",
+    });
+  }
+}
 
-    const validScore = (value: unknown): value is number =>
+// Validate the AI response before saving it.
+if (
+  !qualityAnalysis ||
+  typeof qualityAnalysis !== "object" ||
+  Array.isArray(qualityAnalysis)
+) {
+  return res.status(502).json({
+    success: false,
+    message: "The AI returned an invalid quality analysis structure.",
+  });
+}
+
+// Extract the analysis fields.
+const { score, metrics, findings, summary } = qualityAnalysis;
+
+const validScore = (value: unknown): value is number =>
   typeof value === "number" &&
   Number.isInteger(value) &&
   value >= 0 &&
   value <= 100;
 
-    if (
-      typeof summary !== "string" ||
-      !validScore(score) ||
-      !metrics ||
-      !validScore(metrics.security) ||
-      !validScore(metrics.reliability) ||
-      !validScore(metrics.maintainability) ||
-      !validScore(metrics.codeQuality) ||
-      !Array.isArray(findings)
-    ) {
-      return res.status(502).json({
-        success: false,
-        message: "The AI returned an invalid quality analysis structure.",
-      });
-    }
+// Validate the main analysis structure.
+if (
+  typeof summary !== "string" ||
+  !validScore(score) ||
+  !metrics ||
+  typeof metrics !== "object" ||
+  !validScore(metrics.security) ||
+  !validScore(metrics.reliability) ||
+  !validScore(metrics.maintainability) ||
+  !validScore(metrics.codeQuality) ||
+  !Array.isArray(findings)
+) {
+  return res.status(502).json({
+    success: false,
+    message: "The AI returned an invalid quality analysis structure.",
+  });
+}
+
+// Validate every finding before saving it.
+const validSeverities = [
+  "Critical",
+  "High",
+  "Medium",
+  "Low",
+  "Informational",
+];
+
+const validCategories = [
+  "Security",
+  "Reliability",
+  "Maintainability",
+  "Code Quality",
+];
+
+const validFindings = findings.every(
+  (finding: unknown) =>
+    !!finding &&
+    typeof finding === "object" &&
+    !Array.isArray(finding) &&
+    typeof (finding as any).severity === "string" &&
+    validSeverities.includes((finding as any).severity) &&
+    typeof (finding as any).category === "string" &&
+    validCategories.includes((finding as any).category) &&
+    typeof (finding as any).file === "string" &&
+    typeof (finding as any).issue === "string" &&
+    typeof (finding as any).suggestion === "string"
+);
+
+if (!validFindings) {
+  return res.status(502).json({
+    success: false,
+    message: "The AI returned invalid quality findings.",
+  });
+}
+
 
     // Save this analysis as a new database record.
     const savedAnalysis = await prisma.qualityAnalysis.create({

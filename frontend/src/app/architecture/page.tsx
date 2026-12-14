@@ -40,39 +40,70 @@ const MAX_ARCHITECTURE_FILES = 30;
 const MAX_FILE_CHARS = 20_000;
 const MAX_TOTAL_CHARS = 40_000;
 
+
 function detectComponents(
   files: RepositoryFile[]
 ): ArchitectureComponent[] {
   const paths = files.map((file) => file.path.toLowerCase());
   const components: ArchitectureComponent[] = [];
 
+  // Detect frontend applications, including traditional HTML/CSS/JS projects.
   const hasFrontend =
     paths.some(
       (path) =>
-        path.endsWith("package.json") &&
-        (path.startsWith("frontend/") || path === "package.json")
+        path === "frontend" ||
+        path.startsWith("frontend/")
     ) ||
-    paths.some((path) => path.includes("next.config.")) ||
-    paths.some((path) => path.includes("src/app/"));
+    paths.some(
+      (path) =>
+        /\.(html|css|scss|sass|tsx|jsx)$/.test(path) &&
+        !path.startsWith("backend/")
+    ) ||
+    paths.some(
+      (path) =>
+        path.includes("next.config.") ||
+        path.includes("vite.config.") ||
+        path.includes("src/app/")
+    );
 
+  // Detect backend applications with or without a src directory.
   const hasBackend =
-    paths.some((path) => path === "backend/package.json") ||
-    paths.some((path) => path.includes("backend/src/server.")) ||
-    paths.some((path) => path.includes("backend/src/app."));
+    paths.some(
+      (path) =>
+        path === "backend" ||
+        path.startsWith("backend/")
+    ) ||
+    paths.some((path) =>
+      /(^|\/)(server|app|main)\.(js|ts|mjs|cjs|py|go)$/.test(path)
+    );
 
+  // Detect database schemas, migrations, models and database configuration.
   const hasDatabase =
-    paths.some((path) => path.endsWith("schema.prisma")) ||
-    paths.some((path) => path.includes("/migrations/"));
+    paths.some(
+      (path) =>
+        path.endsWith("schema.prisma") ||
+        path.endsWith("schema.sql") ||
+        path.includes("/migrations/") ||
+        path.startsWith("migrations/") ||
+        /(^|\/)(models|model|entities|schemas)(\/|$)/.test(path) ||
+        /(^|\/)(database|db)\.(js|ts|py)$/.test(path)
+    );
 
+  // Detect API route handlers.
   const hasApiRoutes =
-    paths.some((path) => path.includes("/routes/")) ||
-    paths.some((path) => path.includes("route."));
+    paths.some(
+      (path) =>
+        /(^|\/)routes(\/|$)/.test(path) ||
+        /(^|\/)route\.(js|ts|tsx|jsx)$/.test(path) ||
+        /(^|\/)controllers(\/|$)/.test(path) ||
+        path.includes("/api/")
+    );
 
   if (hasFrontend) {
     components.push({
       name: "Frontend",
       description: "User interface and client-side application",
-      evidence: "Frontend configuration and application files detected",
+      evidence: "Frontend directories, pages or UI files detected",
     });
   }
 
@@ -80,15 +111,15 @@ function detectComponents(
     components.push({
       name: "Backend",
       description: "Server-side application and request handling",
-      evidence: "Backend server files detected",
+      evidence: "Backend directories or server entry files detected",
     });
   }
 
   if (hasDatabase) {
     components.push({
       name: "Database Layer",
-      description: "Database schema and migration structure",
-      evidence: "Schema or migration files detected",
+      description: "Database schemas, models and data access structure",
+      evidence: "Database models, schemas or migration files detected",
     });
   }
 
@@ -96,12 +127,13 @@ function detectComponents(
     components.push({
       name: "API Routes",
       description: "Application endpoints and route handlers",
-      evidence: "Route files detected",
+      evidence: "API route or controller files detected",
     });
   }
 
   return components;
 }
+
 
 function getArchitectureFilePriority(path: string): number {
   const normalized = path.toLowerCase();
