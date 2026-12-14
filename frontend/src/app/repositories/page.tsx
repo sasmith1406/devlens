@@ -5,6 +5,11 @@ import { useEffect, useState } from "react";
 import CodeViewer from "@/components/CodeViewer";
 import {
   FolderGit2,
+  Folder,
+  FolderOpen,
+  FileCode2,
+  ChevronRight,
+  ChevronDown,
   Plus,
   ExternalLink,
   X,
@@ -54,6 +59,9 @@ const [fileContent, setFileContent] = useState("");
 const [fileSearch, setFileSearch] = useState("");
 const [isFileLoading, setIsFileLoading] = useState(false);
 const [fileError, setFileError] = useState("");
+const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
+  new Set()
+);
 
 
 async function fetchRepositories() {
@@ -198,6 +206,78 @@ async function handleConnect() {
   } finally {
     setIsLoading(false);
   }
+}
+
+  function renderFileTree(folderPath = "", depth = 0) {
+  if (!repositoryTree || !selectedRepo) return null;
+
+  const children = repositoryTree.entries.filter((entry) => {
+    const parts = entry.path.split("/");
+    const parent = parts.slice(0, -1).join("/");
+
+    return parent === folderPath;
+  });
+
+  return children.map((file) => {
+    const isFolder = file.type === "tree";
+    const isExpanded = expandedFolders.has(file.path);
+
+    return (
+      <div key={file.path}>
+        <button
+          type="button"
+          onClick={() => {
+            if (isFolder) {
+              setExpandedFolders((current) => {
+                const next = new Set(current);
+
+                if (next.has(file.path)) {
+                  next.delete(file.path);
+                } else {
+                  next.add(file.path);
+                }
+
+                return next;
+              });
+            } else {
+              void fetchFileContent(selectedRepo, file.path);
+            }
+          }}
+          style={{ paddingLeft: `${depth * 20 + 12}px` }}
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-200 transition hover:bg-zinc-800"
+        >
+          {isFolder ? (
+            <>
+              {isExpanded ? (
+                <ChevronDown className="h-4 w-4 shrink-0" />
+              ) : (
+                <ChevronRight className="h-4 w-4 shrink-0" />
+              )}
+
+              {isExpanded ? (
+                <FolderOpen className="h-4 w-4 shrink-0 text-blue-400" />
+              ) : (
+                <Folder className="h-4 w-4 shrink-0 text-blue-400" />
+              )}
+            </>
+          ) : (
+            <>
+              <span className="w-4 shrink-0" />
+              <FileCode2 className="h-4 w-4 shrink-0 text-zinc-400" />
+            </>
+          )}
+
+          <span className="break-all">{file.path.split("/").pop()}</span>
+        </button>
+
+        {isFolder && isExpanded && (
+          <div>
+            {renderFileTree(file.path, depth + 1)}
+          </div>
+        )}
+      </div>
+    );
+  });
 }
 
 
@@ -351,29 +431,7 @@ async function handleConnect() {
       </p>
     )}
 
-    {filteredFiles.map((file) => (
-      <div
-        key={file.path}
-        onClick={() => {
-          if (file.type === "blob" && selectedRepo) {
-            void fetchFileContent(selectedRepo, file.path);
-          }
-        }}
-        className={`flex items-center justify-between gap-4 rounded-lg border border-zinc-800 px-4 py-3 ${
-          file.type === "blob"
-            ? "cursor-pointer transition hover:bg-zinc-800"
-            : ""
-        }`}
-      >
-        <span className="break-all text-sm text-zinc-200">
-          {file.type === "tree" ? "📁" : "📄"} {file.path}
-        </span>
-
-        <span className="shrink-0 text-xs text-zinc-500">
-          {file.type}
-        </span>
-      </div>
-    ))}
+    {renderFileTree()}
 
     {repositoryTree.truncated && (
       <p className="pt-2 text-sm text-amber-400">
