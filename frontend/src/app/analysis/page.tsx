@@ -97,14 +97,14 @@ export default function AnalysisPage() {
 
       const entries: RepositoryFile[] = treeData.entries ?? [];
 
-      // Step 2: Prefer important project and source files.
-      
-      
-      // Identify useful files dynamically, regardless of repository name.
+      // Step 2: Select architecturally important files dynamically.
+
       const ignoredDirectories = new Set([
         "node_modules",
         ".git",
         ".next",
+        ".nuxt",
+        ".output",
         "dist",
         "build",
         "coverage",
@@ -113,6 +113,11 @@ export default function AnalysisPage() {
         "__pycache__",
         ".venv",
         "venv",
+        "target",
+        "bin",
+        "obj",
+        ".turbo",
+        ".cache",
       ]);
 
       const ignoredExtensions = new Set([
@@ -124,19 +129,81 @@ export default function AnalysisPage() {
         ".jpg",
         ".jpeg",
         ".webp",
+        ".gif",
         ".ico",
         ".woff",
         ".woff2",
         ".ttf",
+        ".eot",
         ".pdf",
+        ".zip",
+        ".jar",
+        ".class",
+        ".exe",
+        ".dll",
+        ".so",
       ]);
 
-      function getFilePriority(path: string): number {
-        const normalizedPath = path.toLowerCase();
-        const fileName =
-          normalizedPath.split("/").pop() ?? normalizedPath;
+      const sourceExtensions =
+  /\.(ts|tsx|js|jsx|mjs|cjs|py|java|go|rs|php|rb|cs|cpp|c|h|vue|svelte|kt|swift|scala|sql|prisma|html|css|scss|less|json|ya?ml|toml|xml|md|sh|bat|ps1)$/i;
 
-        // Project manifests and high-value documentation
+const isDockerConfig = (fileName: string) =>
+  /^dockerfile(\..*)?$|^docker-compose(\..*)?$|^compose(\..*)?$/i.test(
+    fileName
+  );
+
+      const normalizedEntries = entries.filter((file) => {
+        const path = file.path.replace(/\\/g, "/");
+        const pathParts = path.split("/");
+        const normalizedPath = path.toLowerCase();
+
+        const fileName = pathParts[pathParts.length - 1].toLowerCase();
+
+// Exclude database migration history and supporting documentation.
+const isMigration = pathParts.some(
+  (part) => part.toLowerCase() === "migrations"
+);
+
+const isMigrationLock =
+  fileName === "migration_lock.toml";
+
+        return (
+          !isMigration &&
+!isMigrationLock &&
+          file.type === "blob" &&
+          (sourceExtensions.test(path) || isDockerConfig(fileName)) &&
+          !pathParts.some((part) =>
+            ignoredDirectories.has(part.toLowerCase())
+          ) &&
+          ![...ignoredExtensions].some((extension) =>
+            normalizedPath.endsWith(extension)
+          ) &&
+          !pathParts[pathParts.length - 1].startsWith(".")
+        );
+      });
+
+      console.log("Analysis file-tree check:", {
+  totalFiles: entries.length,
+  eligibleFiles: normalizedEntries.length,
+  importantFiles: normalizedEntries
+    .filter((file) =>
+      /(^|\/)(routes?|controllers?|handlers?|api|app|pages|views|screens)(\/|$)/i.test(
+        file.path
+      ) ||
+      /(^|\/)(aiRoutes\.ts|schema\.prisma|page\.tsx)$/i.test(
+        file.path
+      )
+    )
+    .map((file) => file.path),
+});
+
+      // Assign priority based on architectural role, not repository name.
+      function getFilePriority(path: string): number {
+        const normalizedPath = path.toLowerCase().replace(/\\/g, "/");
+        const parts = normalizedPath.split("/");
+        const fileName = parts[parts.length - 1];
+
+        // Project dependency manifests.
         if (
           [
             "package.json",
@@ -149,239 +216,348 @@ export default function AnalysisPage() {
             "go.mod",
             "composer.json",
             "gemfile",
-            "readme.md",
+            "mix.exs",
+            "pubspec.yaml",
           ].includes(fileName)
         ) {
-          return fileName === "readme.md" ? 1 : 0;
+          return 0;
         }
 
-        // Common application entry points
+        // Main application and server entry points.
         if (
-          [
-            "server.ts",
-            "server.js",
-            "app.ts",
-            "app.js",
-            "main.ts",
-            "main.js",
-            "main.py",
-            "main.java",
-            "index.ts",
-            "index.js",
-            "manage.py",
-          ].includes(fileName)
+          /^(server|main|app|manage|application|program)\.(ts|tsx|js|jsx|mjs|cjs|py|java|go|rs|php|rb|cs|kt|swift)$/i.test(
+            fileName
+          ) ||
+          /(^|\/)(src\/)?index\.(ts|tsx|js|jsx|py|java|go)$/i.test(
+            normalizedPath
+          )
+        ) {
+          return 1;
+        }
+
+        // Backend routes and API handlers.
+        if (
+          /(^|\/)(routes?|controllers?|handlers?|endpoints?|api)(\/|$)/.test(
+            normalizedPath
+          ) ||
+          /^(route|router|controller|handler)\./.test(fileName)
         ) {
           return 2;
         }
 
-        // Routes, controllers, services, and API handlers
+        // Database schemas and ORM definitions.
         if (
-          /(^|\/)(routes?|controllers?|services?|handlers?|api)(\/|$)/.test(
+          /^(schema|models?|entities|database|db)\.(prisma|sql|py|ts|js|java)$/i.test(
+            fileName
+          ) ||
+          /(^|\/)(models?|entities|repositories|prisma|database|db)(\/|$)/.test(
             normalizedPath
-          )
+          ) ||
+          /\.(prisma|sql)$/.test(fileName)
         ) {
           return 3;
         }
 
-        // Database models, schemas, and migrations
+        // Frontend pages, screens, views and layouts.
         if (
-          /(^|\/)(models?|schemas?|entities|repositories|migrations|prisma)(\/|$)/.test(
-            normalizedPath
-          ) ||
-          /\.(prisma|sql)$/.test(normalizedPath)
+          /(^|\/)(app|pages|views|screens)(\/|$)/.test(normalizedPath) &&
+          /\.(tsx?|jsx?|vue|svelte)$/.test(fileName)
         ) {
           return 4;
         }
 
-        // Application source code
+        // Services, middleware and application logic.
         if (
-          /(^|\/)(src|app|pages|lib|components|backend|frontend)(\/|$)/.test(
+          /(^|\/)(services?|middleware|middlewares|usecases?|use-cases|domain|lib|utils?)(\/|$)/.test(
             normalizedPath
           )
         ) {
           return 5;
         }
 
-        // Configuration files can provide supporting context
+        // Shared UI components.
         if (
-          /(^|\/)(config|configs|configuration)(\/|$)/.test(
-            normalizedPath
-          ) ||
-          /\.(json|ya?ml|toml)$/.test(normalizedPath)
+          /(^|\/)(components?|widgets?)(\/|$)/.test(normalizedPath)
         ) {
           return 6;
         }
 
-        return 7;
+        // Configuration and infrastructure definitions.
+        if (
+          /(^|\/)(config|configs|infrastructure|infra|deployment|deploy)(\/|$)/.test(
+            normalizedPath
+          ) ||
+          /(^|\/)(dockerfile|docker-compose|compose)\b/.test(fileName) ||
+          /\.(ya?ml|toml|xml)$/.test(fileName)
+        ) {
+          return 7;
+        }
+
+        // Documentation provides supporting context.
+        if (
+          fileName === "readme.md" ||
+          fileName === "architecture.md"
+        ) {
+          return 8;
+        }
+
+        // Other source files are considered after key architecture files.
+        return 9;
       }
 
-      
-      const sourceFiles = entries.filter((file) => {
-        const pathParts = file.path.split("/");
-        const normalizedPath = file.path.toLowerCase();
-        const fileName = pathParts[pathParts.length - 1].toLowerCase();
+      const sourceFiles = normalizedEntries.sort((a, b) => {
+        const priorityDifference =
+          getFilePriority(a.path) - getFilePriority(b.path);
 
+        if (priorityDifference !== 0) {
+          return priorityDifference;
+        }
+
+        // Prefer reasonably sized files when architectural priority is equal.
         return (
-          file.type === "blob" &&
-          !pathParts.some((part) => ignoredDirectories.has(part.toLowerCase())) &&
-          ![...ignoredExtensions].some((extension) =>
-            normalizedPath.endsWith(extension)
-          ) &&
-          !fileName.startsWith(".")
+          (a.size ?? Number.MAX_SAFE_INTEGER) -
+          (b.size ?? Number.MAX_SAFE_INTEGER)
         );
       });
 
-      // Choose a representative set of files rather than letting
-      // package manifests and documentation crowd out application code.
-      const categories = [
-        {
-          name: "manifest",
-          matches: (path: string) =>
-            [
-              "package.json",
-              "pyproject.toml",
-              "requirements.txt",
-              "pom.xml",
-              "build.gradle",
-              "build.gradle.kts",
-              "cargo.toml",
-              "go.mod",
-              "composer.json",
-              "gemfile",
-            ].includes(path.split("/").pop()!.toLowerCase()),
-          limit: 2,
-        },
-        {
-          name: "documentation",
-          matches: (path: string) =>
-            path.split("/").pop()!.toLowerCase() === "readme.md",
-          limit: 1,
-        },
-        {
-          name: "entry point",
-          matches: (path: string) =>
-            /(^|\/)(server|app|main|index|manage)\.(ts|tsx|js|jsx|mjs|cjs|py|java|go)$/.test(
-              path.toLowerCase()
-            ),
-          limit: 2,
-        },
-        {
-          name: "routes and services",
-          matches: (path: string) =>
-            /(^|\/)(routes?|controllers?|services?|handlers?|api)(\/|$)/.test(
-              path.toLowerCase()
-            ),
-          limit: 6,
-        },
-        {
-          name: "data layer",
-          matches: (path: string) =>
-            /(^|\/)(models?|schemas?|entities|repositories|migrations|prisma)(\/|$)/.test(
-              path.toLowerCase()
-            ) ||
-            /\.(prisma|sql)$/.test(path.toLowerCase()),
-          limit: 2,
-        },
-      ];
+      // Category limits prevent one part of a large repository
+      // from occupying the entire selection.
 
-      const selectedPaths = new Set<string>();
-      const selectedFiles: typeof sourceFiles = [];
+const selectedPaths = new Set<string>();
+const selectedFiles: typeof sourceFiles = [];
 
-      // Fill each architectural category before adding general source files.
-      for (const category of categories) {
-        const matches = sourceFiles
-          .filter(
-            (file) =>
-              !selectedPaths.has(file.path) &&
-              category.matches(file.path)
-          )
-          .sort(
-            (a, b) =>
-              (a.size ?? Number.MAX_SAFE_INTEGER) -
-              (b.size ?? Number.MAX_SAFE_INTEGER)
-          );
+// Add a file only once and never exceed the 30-file limit.
+function addFile(file: (typeof sourceFiles)[number]) {
+  if (selectedFiles.length >= 30 || selectedPaths.has(file.path)) {
+    return;
+  }
 
-        for (const file of matches.slice(0, category.limit)) {
-          selectedFiles.push(file);
-          selectedPaths.add(file.path);
-        }
-      }
+  selectedFiles.push(file);
+  selectedPaths.add(file.path);
+}
 
-      // Use remaining slots for other source files from across the repository.
-      const remainingFiles = sourceFiles
-        .filter((file) => !selectedPaths.has(file.path))
-        .sort((a, b) => {
-          const aIsSource = /\.(ts|tsx|js|jsx|mjs|cjs|py|java|go|rs|php|rb|cs|cpp|c|h|vue|svelte)$/.test(
-            a.path.toLowerCase()
-          );
-          const bIsSource = /\.(ts|tsx|js|jsx|mjs|cjs|py|java|go|rs|php|rb|cs|cpp|c|h|vue|svelte)$/.test(
-            b.path.toLowerCase()
-          );
+// 1. Always prioritize important backend routes.
+const coreRouteFiles = sourceFiles.filter((file) => {
+  const path = file.path.toLowerCase().replace(/\\/g, "/");
+  const fileName = path.split("/").pop() ?? "";
 
-          if (aIsSource !== bIsSource) {
-            return aIsSource ? -1 : 1;
-          }
+  return (
+    /(^|\/)(routes?|controllers?|handlers?|endpoints?|api)(\/|$)/.test(path) ||
+    /^(route|router|controller|handler)\./.test(fileName)
+  );
+});
 
-          return (
-            (a.size ?? Number.MAX_SAFE_INTEGER) -
-            (b.size ?? Number.MAX_SAFE_INTEGER)
-          );
-        });
+for (const file of coreRouteFiles.slice(0, 8)) {
+  addFile(file);
+}
 
-      for (const file of remainingFiles) {
-        if (selectedFiles.length >= 30) break;
-        selectedFiles.push(file);
-      }
+// 2. Prioritize database schemas and ORM definitions.
+// Exclude migration scripts: they describe database history,
+// not the current database structure.
+const databaseFiles = sourceFiles.filter((file) => {
+  const path = file.path.toLowerCase().replace(/\\/g, "/");
+  const fileName = path.split("/").pop() ?? "";
 
+  return (
+    !/(^|\/)migrations?(\/|$)/.test(path) &&
+    (
+      fileName === "schema.prisma" ||
+      fileName === "schema.sql" ||
+      /(^|\/)(models?|entities|prisma|database|db)(\/|$)/.test(path)
+    )
+  );
+});
 
+for (const file of databaseFiles) {
+  addFile(file);
+}
 
+// 3. Prioritize important frontend application pages.
+// 3. Include important frontend application pages dynamically.
+const importantPages = sourceFiles.filter((file) => {
+  const path = file.path.toLowerCase().replace(/\\/g, "/");
+  const fileName = path.split("/").pop() ?? "";
 
-      if (selectedFiles.length === 0) {
-        throw new Error("No suitable source files were found in this repository.");
-      }
+  return (
+    /\.(tsx|jsx|vue|svelte)$/.test(fileName) &&
+    /(^|\/)(app|pages|views|screens)(\/|$)/.test(path) &&
+    /(^|\/)(page|layout|index|app)\.(tsx|jsx|vue|svelte)$/.test(fileName)
+  );
+});
 
-      // Step 3: Fetch selected files, respecting the backend's size limits.
-      const fileContents: { path: string; content: string }[] = [];
-      let totalChars = 0;
+for (const file of importantPages.slice(0, 8)) {
+  addFile(file);
+}
 
-      for (const file of selectedFiles) {
-        if (totalChars >= 40000) {
-          break;
-        }
+for (const file of importantPages.slice(0, 8)) {
+  addFile(file);
+}
 
-        const contentResponse = await fetch(
-          `http://localhost:5000/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
-        );
+// 4. Include application and server entry points.
+for (const file of sourceFiles.filter(
+  (item) => getFilePriority(item.path) === 1
+)) {
+  addFile(file);
+}
 
-        const contentData = await contentResponse.json();
+// 5. Include project dependency manifests.
+for (const file of sourceFiles.filter(
+  (item) => getFilePriority(item.path) === 0
+)) {
+  addFile(file);
+}
 
-        if (!contentResponse.ok || !contentData.success) {
-          continue;
-        }
+// 6. Fill remaining slots using the existing architectural priorities.
+for (const file of sourceFiles) {
+  addFile(file);
+}
 
-        const content: string = contentData.file.content ?? "";
+console.log("Architecture analysis selected files:", {
+  count: selectedFiles.length,
+  files: selectedFiles.map((file) => file.path),
+});
 
-        if (content.length > 20000) {
-          continue;
-        }
+// Step 3: Fetch selected files, respecting the backend's size limits.
 
-        if (totalChars + content.length > 40000) {
-          continue;
-        }
+const fileContents: { path: string; content: string }[] = [];
+let totalChars = 0;
 
-        fileContents.push({
-          path: file.path,
-          content,
-        });
+// Prioritize files that explain the actual application architecture.
+function getAnalysisPriority(path: string): number {
+  const normalizedPath = path.toLowerCase().replace(/\\/g, "/");
+  const fileName = normalizedPath.split("/").pop() ?? "";
 
-        totalChars += content.length;
-      }
+  // Backend routes and API handlers.
+  if (
+    /(^|\/)(routes?|controllers?|handlers?|endpoints?|api)(\/|$)/.test(
+      normalizedPath
+    )
+  ) {
+    return 1;
+  }
 
-      if (fileContents.length === 0) {
-        throw new Error(
-          "Could not read suitable source files. Check repository access and file sizes."
-        );
-      }
+  // Database schemas and models.
+  if (
+    /(^|\/)(schema\.prisma|schema\.sql|models?\/|entities\/)/.test(
+      normalizedPath
+    ) ||
+    /\.(prisma|sql)$/.test(fileName)
+  ) {
+    return 2;
+  }
+
+  // Frontend pages and application entry points.
+  if (
+    /(^|\/)(app|pages|views|screens)(\/|$)/.test(normalizedPath) ||
+    /^(server|main|index|application)\./.test(fileName)
+  ) {
+    return 3;
+  }
+
+  // Services, middleware and application logic.
+  if (
+    /(^|\/)(services?|middleware|lib|utils?)(\/|$)/.test(
+      normalizedPath
+    )
+  ) {
+    return 4;
+  }
+
+  // Project manifests.
+  if (
+    [
+      "package.json",
+      "pyproject.toml",
+      "requirements.txt",
+      "pom.xml",
+      "build.gradle",
+      "go.mod",
+      "cargo.toml",
+      "composer.json",
+    ].includes(fileName)
+  ) {
+    return 5;
+  }
+
+  // Shared components and supporting configuration.
+  if (
+    /(^|\/)(components?|config|infrastructure)(\/|$)/.test(
+      normalizedPath
+    )
+  ) {
+    return 6;
+  }
+
+  return 7;
+}
+
+// Process important architectural files first.
+const prioritizedFiles = [...selectedFiles].sort(
+  (a, b) =>
+    getAnalysisPriority(a.path) - getAnalysisPriority(b.path)
+);
+
+for (const file of prioritizedFiles) {
+  if (fileContents.length >= 30 || totalChars >= 100000) {
+    break;
+  }
+
+  try {
+    const contentResponse = await fetch(
+      `http://localhost:5000/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
+    );
+
+    const contentData = await contentResponse.json();
+
+    if (!contentResponse.ok || !contentData.success) {
+      continue;
+    }
+
+    const content: string = contentData.file.content ?? "";
+    // Keep each individual file within the backend's 50,000-character limit.
+if (content.length > 50000) {
+  console.log("Skipped oversized analysis file:", {
+    path: file.path,
+    characters: content.length,
+  });
+  continue;
+}
+
+    if (!content.trim()) {
+      continue;
+    }
+
+    // Use only the remaining character budget.
+    const remainingChars = 100000 - totalChars;
+
+    if (content.length > remainingChars) {
+      // Skip oversized files rather than sending incomplete source code.
+      continue;
+    }
+
+    fileContents.push({
+      path: file.path,
+      content,
+    });
+
+    totalChars += content.length;
+  } catch (error) {
+    console.warn(`Could not fetch ${file.path}:`, error);
+  }
+}
+
+console.log("Architecture analysis files sent to Gemini:", {
+  count: fileContents.length,
+  totalChars,
+  files: fileContents.map((file) => file.path),
+});
+
+if (fileContents.length === 0) {
+  throw new Error(
+    "Could not read suitable source files. Check repository access and file sizes."
+  );
+}
+
 
       // Step 4: Ask the backend to analyze the collected files.
       const analysisResponse = await fetch(

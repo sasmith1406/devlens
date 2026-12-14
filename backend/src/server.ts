@@ -16,7 +16,7 @@ app.use(
 );
 
 // Parse incoming JSON request bodies
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 
 // Register repository API routes
 app.use("/api/repositories", repositoryRoutes);
