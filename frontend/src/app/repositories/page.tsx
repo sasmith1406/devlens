@@ -75,16 +75,18 @@ async function fetchRepositories() {
 
     const data = await response.json();
 
-    if (!response.ok) {
+    if (!response.ok || !data.success) {
       throw new Error(
         data.message || "Unable to load repositories."
       );
     }
 
     setRepositories(data.repositories);
-  } catch {
+  } catch (err) {
     setError(
-      "Could not load repositories. Make sure the backend is running."
+      err instanceof Error
+        ? err.message
+        : "Could not load repositories. Make sure the backend is running."
     );
   } finally {
     setIsFetching(false);
@@ -162,6 +164,7 @@ useEffect(() => {
 
   
 async function handleConnect() {
+  if (isLoading) return;
   setError("");
 
   if (!repositoryUrl.trim()) {
@@ -187,7 +190,7 @@ async function handleConnect() {
 
     const data = await response.json();
 
-    if (!response.ok) {
+    if (!response.ok || !data.success) {
       setError(data.message || "Unable to connect repository.");
       return;
     }
