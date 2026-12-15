@@ -60,6 +60,7 @@ const [showReview, setShowReview] = useState(false);
 }
 
 async function handleExplainCode() {
+  if (isExplaining) return;
   setIsExplaining(true);
   setExplanationError("");
   setExplanation("");
@@ -103,6 +104,7 @@ async function handleExplainCode() {
 
 
 async function handleReviewCode() {
+  if (isReviewing) return;
   setIsReviewing(true);
   setReviewError("");
   setReview("");
