@@ -69,6 +69,7 @@ export default function AnalysisPage() {
   }, []);
 
   async function handleAnalyze() {
+    if (isAnalyzing) return;
     const selectedRepo = repositories.find(
       (repo) => String(repo.id) === selectedRepoId
     );
@@ -384,10 +385,6 @@ const importantPages = sourceFiles.filter((file) => {
     /(^|\/)(page|layout|index|app)\.(tsx|jsx|vue|svelte)$/.test(fileName)
   );
 });
-
-for (const file of importantPages.slice(0, 8)) {
-  addFile(file);
-}
 
 for (const file of importantPages.slice(0, 8)) {
   addFile(file);

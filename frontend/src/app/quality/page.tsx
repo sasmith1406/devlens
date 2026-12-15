@@ -110,6 +110,7 @@ export default function QualityPage() {
   }, []);
 
   async function handleAnalyze() {
+    if (isAnalyzing) return;
     const selectedRepo = repositories.find(
       (repo) => String(repo.id) === selectedRepoId
     );

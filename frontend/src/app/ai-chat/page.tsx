@@ -52,6 +52,8 @@ const [selectedRepoId, setSelectedRepoId] = useState("");
 const [messages, setMessages] = useState<ChatMessage[]>([]);
 const [isSending, setIsSending] = useState(false);
 const [chatError, setChatError] = useState("");
+const [isLoadingRepos, setIsLoadingRepos] = useState(true);
+const [repoError, setRepoError] = useState("");
 
 useEffect(() => {
   async function loadRepositories() {
@@ -63,12 +65,23 @@ useEffect(() => {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error("Unable to load repositories.");
+        throw new Error(
+          data.message || "Unable to load repositories."
+        );
       }
 
       setRepositories(data.repositories);
+      setRepoError("");
     } catch (error) {
       console.error("Failed to load repositories:", error);
+
+      setRepoError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load repositories. Please try again."
+      );
+    } finally {
+      setIsLoadingRepos(false);
     }
   }
 
@@ -281,22 +294,36 @@ useEffect(() => {
             </div>
           </div>
 
-          <select
-  value={selectedRepoId}
-  onChange={(event) => {
-    setSelectedRepoId(event.target.value);
-    setMessages([]);
-  }}
-  className="min-w-48 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-violet-500"
-  aria-label="Select repository"
->
-  <option value="">Select a repository</option>
-  {repositories.map((repo) => (
-    <option key={repo.id} value={String(repo.id)}>
-      {repo.owner}/{repo.name}
+        <div className="flex flex-col gap-2">
+  <select
+    value={selectedRepoId}
+    onChange={(event) => {
+      setSelectedRepoId(event.target.value);
+      setMessages([]);
+    }}
+    disabled={isLoadingRepos || repositories.length === 0}
+    className="min-w-48 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-violet-500 disabled:opacity-50"
+    aria-label="Select repository"
+  >
+    <option value="">
+      {isLoadingRepos
+        ? "Loading repositories..."
+        : repositories.length === 0
+          ? "No repositories available"
+          : "Select a repository"}
     </option>
-  ))}
-</select>
+
+    {repositories.map((repo) => (
+      <option key={repo.id} value={String(repo.id)}>
+        {repo.owner}/{repo.name}
+      </option>
+    ))}
+  </select>
+
+  {repoError && (
+    <p className="text-xs text-red-400">{repoError}</p>
+  )}
+</div>
         </section>
 
         {/* Chat area */}
