@@ -269,7 +269,7 @@ export default function ArchitecturePage() {
         const response = await fetch(`${API_BASE}/api/repositories`);
         const data = await response.json();
 
-        if (!response.ok) {
+        if (!response.ok || !data.success) {
           throw new Error(data.message || "Unable to load repositories.");
         }
 
