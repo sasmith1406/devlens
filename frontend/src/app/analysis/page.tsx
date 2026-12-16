@@ -1,6 +1,8 @@
 
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -40,7 +42,7 @@ export default function AnalysisPage() {
     async function loadRepositories() {
       try {
         const response = await fetch(
-          "http://localhost:5000/api/repositories"
+          `${API_BASE_URL}/api/repositories`
         );
         const data = await response.json();
 
@@ -86,7 +88,7 @@ export default function AnalysisPage() {
     try {
       // Step 1: Fetch the repository's file tree.
       const treeResponse = await fetch(
-        `http://localhost:5000/api/repositories/${selectedRepo.id}/files`
+        `${API_BASE_URL}/api/repositories/${selectedRepo.id}/files`
       );
       const treeData = await treeResponse.json();
 
@@ -501,7 +503,7 @@ for (const file of prioritizedFiles) {
 
   try {
     const contentResponse = await fetch(
-      `http://localhost:5000/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
+      `${API_BASE_URL}/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
     );
 
     const contentData = await contentResponse.json();
@@ -558,7 +560,7 @@ if (fileContents.length === 0) {
 
       // Step 4: Ask the backend to analyze the collected files.
       const analysisResponse = await fetch(
-        "http://localhost:5000/api/ai/architecture",
+        `${API_BASE_URL}/api/ai/architecture`,
         {
           method: "POST",
           headers: {

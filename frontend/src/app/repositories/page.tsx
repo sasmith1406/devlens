@@ -1,6 +1,8 @@
 
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 import CodeViewer from "@/components/CodeViewer";
 import {
@@ -70,7 +72,7 @@ async function fetchRepositories() {
 
   try {
     const response = await fetch(
-      "http://localhost:5000/api/repositories"
+      `${API_BASE_URL}/api/repositories`
     );
 
     const data = await response.json();
@@ -101,7 +103,7 @@ async function fetchRepositoryTree(repo: Repository) {
 
   try {
     const response = await fetch(
-      `http://localhost:5000/api/repositories/${repo.id}/files`
+      `${API_BASE_URL}/api/repositories/${repo.id}/files`
     );
 
     const data = await response.json();
@@ -134,7 +136,7 @@ const fetchFileContent = async (repo: Repository, path: string) => {
 
   try {
     const response = await fetch(
-      `http://localhost:5000/api/repositories/${repo.id}/files/content?path=${encodeURIComponent(path)}`
+      `${API_BASE_URL}/api/repositories/${repo.id}/files/content?path=${encodeURIComponent(path)}`
     );
 
     const data = await response.json();
@@ -176,7 +178,7 @@ async function handleConnect() {
 
   try {
     const response = await fetch(
-      "http://localhost:5000/api/repositories",
+      `${API_BASE_URL}/api/repositories`,
       {
         method: "POST",
         headers: {

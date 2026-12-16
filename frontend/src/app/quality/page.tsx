@@ -1,9 +1,10 @@
 
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 
-const API_BASE = "http://localhost:5000";
 
 type Repository = {
   id: number;
@@ -81,7 +82,7 @@ export default function QualityPage() {
   useEffect(() => {
     async function loadRepositories() {
       try {
-        const response = await fetch(`${API_BASE}/api/repositories`);
+        const response = await fetch(`${API_BASE_URL}/api/repositories`);
         const data = await response.json();
 
         if (!response.ok) {
@@ -127,7 +128,7 @@ export default function QualityPage() {
     try {
       // Step 1: Fetch the repository file tree.
       const treeResponse = await fetch(
-        `${API_BASE}/api/repositories/${selectedRepo.id}/files`
+        `${API_BASE_URL}/api/repositories/${selectedRepo.id}/files`
       );
 
       const treeData = await treeResponse.json();
@@ -300,7 +301,7 @@ export default function QualityPage() {
         if (totalChars >= 40000) break;
 
         const contentResponse = await fetch(
-          `${API_BASE}/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
+          `${API_BASE_URL}/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
         );
 
         const contentData = await contentResponse.json();
@@ -330,7 +331,7 @@ export default function QualityPage() {
 
       // Step 5: Send files to the AI quality analysis endpoint.
       const analysisResponse = await fetch(
-        `${API_BASE}/api/ai/quality`,
+        `${API_BASE_URL}/api/ai/quality`,
         {
           method: "POST",
           headers: {

@@ -1,5 +1,7 @@
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 import { Copy, Check, Sparkles, LoaderCircle, X } from "lucide-react";
 import { codeToHtml } from "shiki";
@@ -68,7 +70,7 @@ async function handleExplainCode() {
 
   try {
     const response = await fetch(
-      "http://localhost:5000/api/ai/explain",
+      `${API_BASE_URL}/api/ai/explain`,
       {
         method: "POST",
         headers: {
@@ -112,7 +114,7 @@ async function handleReviewCode() {
 
   try {
     const response = await fetch(
-      "http://localhost:5000/api/ai/review",
+      `${API_BASE_URL}/api/ai/review`,
       {
         method: "POST",
         headers: {

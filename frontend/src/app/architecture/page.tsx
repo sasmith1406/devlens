@@ -1,5 +1,7 @@
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 import {
   GitBranch,
@@ -35,7 +37,6 @@ type ArchitectureSourceFile = {
   content: string;
 };
 
-const API_BASE = "http://localhost:5000";
 const MAX_ARCHITECTURE_FILES = 30;
 const MAX_FILE_CHARS = 20_000;
 const MAX_TOTAL_CHARS = 40_000;
@@ -266,7 +267,7 @@ export default function ArchitecturePage() {
   useEffect(() => {
     async function fetchRepositories() {
       try {
-        const response = await fetch(`${API_BASE}/api/repositories`);
+        const response = await fetch(`${API_BASE_URL}/api/repositories`);
         const data = await response.json();
 
         if (!response.ok || !data.success) {
@@ -435,7 +436,7 @@ export default function ArchitecturePage() {
       let treeLoaded = false;
 
       try {
-        const treeResponse = await fetch(`${API_BASE}/api/repositories/${repoId}/files`);
+        const treeResponse = await fetch(`${API_BASE_URL}/api/repositories/${repoId}/files`);
         const treeData = await treeResponse.json();
 
         if (!treeResponse.ok || !treeData.success) {
@@ -467,7 +468,7 @@ export default function ArchitecturePage() {
 
           try {
             const contentResponse = await fetch(
-              `${API_BASE}/api/repositories/${repoId}/files/content?path=${encodeURIComponent(file.path)}`
+              `${API_BASE_URL}/api/repositories/${repoId}/files/content?path=${encodeURIComponent(file.path)}`
             );
             const contentData = await contentResponse.json();
 
@@ -510,7 +511,7 @@ export default function ArchitecturePage() {
           );
         }
 
-        const analysisResponse = await fetch(`${API_BASE}/api/ai/architecture`, {
+        const analysisResponse = await fetch(`${API_BASE_URL}/api/ai/architecture`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

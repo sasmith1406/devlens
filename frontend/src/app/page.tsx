@@ -1,10 +1,11 @@
 
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 import MetricCard from "@/components/MetricCard";
 
-const API_BASE = "http://localhost:5000";
 
 type DashboardRepository = {
   id: number;
@@ -37,7 +38,7 @@ export default function Home() {
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/repositories/dashboard`);
+        const response = await fetch(`${API_BASE_URL}/api/repositories/dashboard`);
         const data = await response.json();
 
         if (!response.ok || !data.success) {

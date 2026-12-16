@@ -1,6 +1,8 @@
 
 "use client";
 
+import { API_BASE_URL } from "@/lib/api";
+
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
@@ -59,7 +61,7 @@ useEffect(() => {
   async function loadRepositories() {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/repositories"
+        `${API_BASE_URL}/api/repositories`
       );
 
       const data = await response.json();
@@ -120,7 +122,7 @@ useEffect(() => {
   try {
     // Step 1: Retrieve the repository's file tree.
     const treeResponse = await fetch(
-      `http://localhost:5000/api/repositories/${selectedRepo.id}/files`
+      `${API_BASE_URL}/api/repositories/${selectedRepo.id}/files`
     );
 
     const treeData = await treeResponse.json();
@@ -177,7 +179,7 @@ useEffect(() => {
       if (totalCharacters >= 40_000) break;
 
       const fileResponse = await fetch(
-        `http://localhost:5000/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
+        `${API_BASE_URL}/api/repositories/${selectedRepo.id}/files/content?path=${encodeURIComponent(file.path)}`
       );
 
       if (!fileResponse.ok) {
@@ -215,7 +217,7 @@ useEffect(() => {
 
     // Step 4: Send the question and source code to Gemini.
     const chatResponse = await fetch(
-      "http://localhost:5000/api/ai/chat",
+      `${API_BASE_URL}/api/ai/chat`,
       {
         method: "POST",
         headers: {
