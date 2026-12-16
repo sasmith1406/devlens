@@ -852,21 +852,20 @@ ${fileContext}
             cleanedText.slice(jsonStart, jsonEnd + 1),
           );
         } catch {
-          console.error("Invalid Gemini quality response:", resultText);
-
-          return res.status(502).json({
-            success: false,
-            message: "The AI returned an invalid quality analysis.",
-          });
+          qualityAnalysis = null;
         }
       } else {
-        console.error("Invalid Gemini quality response:", resultText);
-
-        return res.status(502).json({
-          success: false,
-          message: "The AI returned an invalid quality analysis.",
-        });
+        qualityAnalysis = null;
       }
+    }
+
+    if (qualityAnalysis === null) {
+      console.error("Invalid Gemini quality response:", resultText);
+
+      return res.status(502).json({
+        success: false,
+        message: "The AI returned an invalid quality analysis.",
+      });
     }
 
     // Validate the AI response before saving it.
