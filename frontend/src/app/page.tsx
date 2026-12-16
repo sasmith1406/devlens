@@ -128,7 +128,7 @@ export default function Home() {
             {dashboard?.repositories.slice(0, 5).map((repo) => (
               <div
                 key={repo.id}
-                className="rounded-xl border border-zinc-800 bg-zinc-900 p-6"
+                className="group rounded-xl border border-zinc-800 bg-zinc-900/80 p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-blue-500/40 hover:bg-zinc-900 hover:shadow-lg hover:shadow-blue-950/20"
               >
                 <p className="font-medium">
                   {repo.owner}/{repo.name}
