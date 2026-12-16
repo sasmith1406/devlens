@@ -1,3 +1,4 @@
+
 type MetricCardProps = {
   title: string;
   value: string;
@@ -10,14 +11,16 @@ export default function MetricCard({
   description,
 }: MetricCardProps) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-      <p className="text-sm text-zinc-500">{title}</p>
+    <div className="group rounded-xl border border-zinc-800 bg-zinc-900/80 p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-blue-500/40 hover:bg-zinc-900 hover:shadow-lg hover:shadow-blue-950/20">
+      <p className="text-sm font-medium text-zinc-400">
+        {title}
+      </p>
 
-      <p className="mt-2 text-3xl font-semibold text-white">
+      <p className="mt-3 text-3xl font-bold tracking-tight text-white">
         {value}
       </p>
 
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs leading-relaxed text-zinc-500">
         {description}
       </p>
     </div>
