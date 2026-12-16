@@ -238,7 +238,11 @@ router.post("/chat", async (req, res) => {
     });
   }
 
-  if (typeof repositoryName !== "string" || repositoryName.length > 300) {
+  if (
+    typeof repositoryName !== "string" ||
+    !repositoryName.trim() ||
+    repositoryName.length > 300
+  ) {
     return res.status(400).json({
       success: false,
       message: "A valid repository name is required.",
@@ -252,13 +256,18 @@ router.post("/chat", async (req, res) => {
     files.some(
       (file) =>
         !file ||
+        typeof file !== "object" ||
+        Array.isArray(file) ||
         typeof file.path !== "string" ||
-        typeof file.content !== "string",
+        !file.path.trim() ||
+        file.path.length > 1000 ||
+        typeof file.content !== "string" ||
+        file.content.length > 20000,
     )
   ) {
     return res.status(400).json({
       success: false,
-      message: "Provide between 1 and 10 source files.",
+      message: "Provide between 1 and 10 valid source files.",
     });
   }
 
