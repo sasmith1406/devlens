@@ -924,19 +924,40 @@ ${fileContext}
       "Code Quality",
     ];
 
-    const validFindings = findings.every(
-      (finding: unknown) =>
-        !!finding &&
-        typeof finding === "object" &&
-        !Array.isArray(finding) &&
-        typeof (finding as any).severity === "string" &&
-        validSeverities.includes((finding as any).severity) &&
-        typeof (finding as any).category === "string" &&
-        validCategories.includes((finding as any).category) &&
-        typeof (finding as any).file === "string" &&
-        typeof (finding as any).issue === "string" &&
-        typeof (finding as any).suggestion === "string",
-    );
+    type QualityFinding = {
+      severity: "Critical" | "High" | "Medium" | "Low" | "Informational";
+      category: "Security" | "Reliability" | "Maintainability" | "Code Quality";
+      file: string;
+      issue: string;
+      suggestion: string;
+    };
+
+    // Safely verify that an AI-generated finding has the expected structure.
+    const isQualityFinding = (
+      finding: unknown,
+    ): finding is QualityFinding => {
+      if (
+        !finding ||
+        typeof finding !== "object" ||
+        Array.isArray(finding)
+      ) {
+        return false;
+      }
+
+      const item = finding as Record<string, unknown>;
+
+      return (
+        typeof item.severity === "string" &&
+        validSeverities.some((severity) => severity === item.severity) &&
+        typeof item.category === "string" &&
+        validCategories.some((category) => category === item.category) &&
+        typeof item.file === "string" &&
+        typeof item.issue === "string" &&
+        typeof item.suggestion === "string"
+      );
+    };
+
+    const validFindings = findings.every(isQualityFinding);
 
     if (!validFindings) {
       return res.status(502).json({
