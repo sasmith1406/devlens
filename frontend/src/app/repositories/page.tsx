@@ -66,34 +66,7 @@ const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
 );
 
 
-async function fetchRepositories() {
-  setIsFetching(true);
-  setError("");
 
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/api/repositories`
-    );
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(
-        data.message || "Unable to load repositories."
-      );
-    }
-
-    setRepositories(data.repositories);
-  } catch (err) {
-    setError(
-      err instanceof Error
-        ? err.message
-        : "Could not load repositories. Make sure the backend is running."
-    );
-  } finally {
-    setIsFetching(false);
-  }
-}
 
 async function fetchRepositoryTree(repo: Repository) {
   setSelectedRepo(repo);
@@ -158,9 +131,29 @@ const filteredFiles =
   repositoryTree?.entries.filter((file) =>
     file.path.toLowerCase().includes(fileSearch.toLowerCase())
   ) ?? [];
-useEffect(() => {
-  void fetchRepositories();
-}, []);
+
+    useEffect(() => {
+    void fetch(`${API_BASE_URL}/api/repositories`)
+      .then(async (response) => {
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Unable to load repositories.");
+        }
+
+        setRepositories(data.repositories);
+      })
+      .catch((err) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not load repositories. Make sure the backend is running."
+        );
+      })
+      .finally(() => {
+        setIsFetching(false);
+      });
+  }, []);
 
 
 

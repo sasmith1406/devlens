@@ -293,6 +293,24 @@ export default function ArchitecturePage() {
     (repo) => String(repo.id) === selectedRepoId
   );
 
+    function handleRepositoryChange(value: string) {
+    setSelectedRepoId(value);
+
+    if (!value) {
+      setFiles([]);
+      setTruncated(false);
+      setTreeError("");
+      setIsTreeLoading(false);
+      setConfigContents({});
+      setConfigError("");
+      setIsConfigLoading(false);
+      setArchitectureChart("");
+      setArchitectureError("");
+      setArchitectureSourceCount(0);
+      setIsArchitectureLoading(false);
+    }
+  }
+
   const components = detectComponents(files);
 
   function getAllDependencies(): Record<string, string> {
@@ -402,17 +420,6 @@ export default function ArchitecturePage() {
 
   useEffect(() => {
     if (!selectedRepo) {
-      setFiles([]);
-      setTruncated(false);
-      setTreeError("");
-      setIsTreeLoading(false);
-      setConfigContents({});
-      setConfigError("");
-      setIsConfigLoading(false);
-      setArchitectureChart("");
-      setArchitectureError("");
-      setArchitectureSourceCount(0);
-      setIsArchitectureLoading(false);
       return;
     }
 
@@ -616,7 +623,7 @@ export default function ArchitecturePage() {
             <select
               id="architecture-repository"
               value={selectedRepoId}
-              onChange={(event) => setSelectedRepoId(event.target.value)}
+              onChange={(event) => handleRepositoryChange(event.target.value)}
               className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-blue-500"
             >
               <option value="">Choose a repository</option>
