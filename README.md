@@ -13,6 +13,26 @@ DevLens helps developers understand, analyze, and navigate unfamiliar codebases 
 - **Analysis:** Generate AI-powered architecture analysis to understand codebase design and structure.
 - **Code Quality:** Analyze source code and identify potential quality issues with AI-generated findings.
 
+## Screenshots
+
+### Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### Repositories
+![Repositories](screenshots/repositories.png)
+
+### Architecture
+![Architecture](screenshots/architecture.png)
+
+### AI Chat
+![AI Chat](screenshots/ai-chat.png)
+
+### Analysis
+![Analysis](screenshots/analysis.png)
+
+### Code Quality
+![Code Quality](screenshots/code-quality.png)
+
 ## Tech Stack
 
 | Category | Technologies |
