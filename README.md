@@ -2,35 +2,27 @@
 
 **AI-powered software engineering intelligence platform.**
 
-DevLens helps developers understand, analyze, and navigate unfamiliar codebases using AI-powered insights and repository analysis.
+DevLens helps developers understand, analyze, and navigate unfamiliar codebases through AI-powered insights, repository exploration, architecture analysis, and code quality assessment.
 
 ## Features
 
-- **Dashboard:** View repository statistics and code quality metrics.
-- **Repositories:** Connect GitHub repositories and explore their files.
-- **Architecture:** Explore repository structure, dependencies, and generated architecture diagrams.
-- **AI Chat:** Ask questions about your codebase using AI.
-- **Analysis:** Generate AI-powered architecture analysis.
-- **Code Quality:** Analyze code quality and identify potential issues.
+- **Dashboard:** View repository statistics, code quality metrics, and analysis summaries.
+- **Repositories:** Connect GitHub repositories and explore their source files.
+- **Architecture:** Explore repository structure, dependencies, and architecture diagrams.
+- **AI Chat:** Ask questions about your codebase and receive AI-generated explanations.
+- **Analysis:** Generate AI-powered architecture analysis to understand codebase design and structure.
+- **Code Quality:** Analyze source code and identify potential quality issues with AI-generated findings.
 
 ## Tech Stack
 
-### Frontend
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-
-### Backend
-- Node.js
-- Express
-- TypeScript
-- Prisma ORM
-- PostgreSQL
-
-### AI and Integrations
-- Google Gemini API
-- GitHub API
+| Category | Technologies |
+|---|---|
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | Node.js, Express.js, TypeScript |
+| Database | PostgreSQL, Prisma ORM |
+| AI | Google Gemini API |
+| Integration | GitHub API |
+| Deployment | Vercel, Render, Neon |
 
 ## Project Structure
 
@@ -55,23 +47,23 @@ DevLens/
 └── README.md
 ```
 
-## Prerequisites
+## Getting Started
+
+### Prerequisites
 
 - Node.js and npm
 - PostgreSQL database
 - Google Gemini API key
 - GitHub account
 
-## Getting Started
-
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/sasmith1406/devlens.git
 cd devlens
 ```
 
-### 2. Configure the backend
+### 2. Backend Setup
 
 ```bash
 cd backend
@@ -80,15 +72,16 @@ npm install
 
 Create a `.env` file using `.env.example` as a template.
 
-Configure the following variables:
+Configure the following environment variables:
 
 | Variable | Description |
 |---|---|
-| `PORT` | Backend server port. Defaults to `5000`. |
-| `FRONTEND_URL` | Frontend origin allowed by CORS. |
-| `DATABASE_URL` | PostgreSQL connection string. |
-| `GEMINI_API_KEY` | Google Gemini API key. |
-| `GITHUB_TOKEN` | Optional GitHub personal access token. |
+| `PORT` | Backend server port (default: 5000) |
+| `FRONTEND_URL` | Frontend origin allowed by CORS |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `DATABASE_URL_UNPOOLED` | Optional direct database connection for Prisma migrations |
+| `GEMINI_API_KEY` | Google Gemini API key |
+| `GITHUB_TOKEN` | Optional GitHub personal access token |
 
 Apply database migrations:
 
@@ -104,7 +97,7 @@ npm run dev
 
 The backend runs at `http://localhost:5000` by default.
 
-### 3. Configure the frontend
+### 3. Frontend Setup
 
 Open a second terminal:
 
@@ -113,7 +106,7 @@ cd frontend
 npm install
 ```
 
-Create a `.env.local` file containing:
+Create a `.env.local` file:
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=http://localhost:5000
@@ -129,7 +122,9 @@ Open `http://localhost:3000` in your browser.
 
 ## Validation
 
-Run frontend checks:
+Run the following checks before deployment.
+
+**Frontend:**
 
 ```bash
 cd frontend
@@ -137,23 +132,35 @@ npm run lint
 npm run build
 ```
 
-Run the backend build:
+**Backend:**
 
 ```bash
 cd backend
 npm run build
 ```
 
+## Deployment
+
+DevLens uses the following services for production deployment:
+
+- **Frontend:** Vercel
+- **Backend:** Render
+- **Database:** Neon PostgreSQL
+
+Production environment variables are configured through the respective deployment platforms.
+
+## Project Status
+
+DevLens has implemented its six core modules: Dashboard, Repositories, Architecture, AI Chat, Analysis, and Code Quality.
+
+The application has been deployed with a production backend and PostgreSQL database. Development has focused on functionality, reliability, error handling, and code quality.
+
 ## Environment and Security
 
 - Never commit `.env` or `.env.local` files.
 - Keep API keys and database credentials private.
 - Use `.env.example` as a configuration template.
-- Configure production frontend and backend URLs through environment variables.
-
-## Project Status
-
-DevLens is under active development. Features and documentation may evolve as the project progresses.
+- Configure production URLs through environment variables.
 
 ## License
 
